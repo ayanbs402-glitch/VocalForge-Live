@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+karaoke/
+recordings/
+lyrics/*.txt
+lyrics/*.lrc
+!lyrics/sample_song.txt
+*.wav
+*.mp4
+*.webm
+*.vtt
+.env
