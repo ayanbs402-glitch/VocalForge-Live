@@ -245,7 +245,7 @@ class VocalAudioEngine:
         self._karaoke_buf: Optional[np.ndarray] = None  # shape (N, 2) float32
         self._karaoke_pos: int = 0
         self.karaoke_playing: bool = False
-        self.karaoke_volume: float = 0.55
+        self.karaoke_volume: float = 0.90
 
         # Stereo doubler buffer
         self._dbl_len = 4096
@@ -440,14 +440,31 @@ class VocalAudioEngine:
         in_db = _lin_to_db(in_rms)
 
         if p.bypass:
-            out = np.clip(x * _db_to_lin(p.output_gain_db), -0.98, 0.98)
+            out_l = x * _db_to_lin(p.output_gain_db)
+            out_r = out_l.copy()
+            if self.karaoke_playing and self._karaoke_buf is not None and self.karaoke_volume > 0.005:
+                klen = self._karaoke_buf.shape[0]
+                kpos = self._karaoke_pos
+                if kpos >= klen:
+                    self.karaoke_playing = False
+                    self._karaoke_pos = 0
+                else:
+                    end = min(kpos + n, klen)
+                    seg = self._karaoke_buf[kpos:end]
+                    m = seg.shape[0]
+                    kv = self.karaoke_volume
+                    out_l[:m] += seg[:, 0] * kv
+                    out_r[:m] += seg[:, 1] * kv
+                    self._karaoke_pos = end
+            out_l = np.clip(out_l, -0.98, 0.98)
+            out_r = np.clip(out_r, -0.98, 0.98)
             self.telemetry.input_db = in_db
-            self.telemetry.output_db = _lin_to_db(float(np.sqrt(np.mean(out * out) + 1e-12)))
+            self.telemetry.output_db = _lin_to_db(float(np.sqrt(np.mean(out_l * out_l) + 1e-12)))
             self.telemetry.detected_hz = 0.0
             self.telemetry.detected_note = "--"
             self.telemetry.target_note = "--"
             self.telemetry.cents_off = 0.0
-            return out, out
+            return out_l, out_r
 
         self._rebuild_filters(p)
 

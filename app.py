@@ -477,9 +477,9 @@ class VocalForgeApp(ctk.CTk):
         self.kar_play_btn.pack(side="left", padx=(0, 6))
         ctk.CTkButton(kp_row, text="Stop", width=68, height=32, fg_color=CARD_ALT, command=self._kar_stop).pack(side="left")
         self.kar_vol_sl = ctk.CTkSlider(
-            kp_row, from_=0.0, to=1.0, height=14, command=lambda v: setattr(self.engine, "karaoke_volume", float(v))
+            kp_row, from_=0.0, to=1.5, height=14, command=lambda v: setattr(self.engine, "karaoke_volume", float(v))
         )
-        self.kar_vol_sl.set(0.55)
+        self.kar_vol_sl.set(0.90)
         self.kar_vol_sl.pack(side="right", fill="x", expand=True, padx=(8, 0))
 
         self.kar_status_lbl = ctk.CTkLabel(
@@ -893,8 +893,13 @@ class VocalForgeApp(ctk.CTk):
                 self.engine.load_karaoke_buffer(buf)
                 if vid_path and os.path.isfile(vid_path):
                     self._open_video_file(vid_path)
-                self._kar_play_btn_reset()
-                self.kar_status_lbl.configure(text=f"Ready: {match['title'][:34]}", text_color=ACCENT_GREEN)
+                if self.engine.telemetry.running:
+                    self.engine.karaoke_playing = True
+                    self.kar_play_btn.configure(text="Pause")
+                    self.kar_status_lbl.configure(text=f"Playing: {match['title'][:32]}", text_color=ACCENT_GREEN)
+                else:
+                    self._kar_play_btn_reset()
+                    self.kar_status_lbl.configure(text=f"Ready: {match['title'][:26]} (Click START LIVE)", text_color=ACCENT_GREEN)
             self.after(0, _done)
 
         threading.Thread(target=_worker, daemon=True).start()
