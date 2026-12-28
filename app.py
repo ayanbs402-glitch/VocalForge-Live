@@ -866,8 +866,22 @@ class VocalForgeApp(ctk.CTk):
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         img = Image.fromarray(rgb)
         ctk_img = ctk.CTkImage(light_image=img, dark_image=img, size=(296, 166))
+        # Swap image BEFORE dropping reference to previous CTkImage so Tk never frees an active pyimage
+        prev_img = self._video_frame_img
         self._video_frame_img = ctk_img
-        self.video_lbl.configure(image=ctk_img, text="")
+        try:
+            self.video_lbl.configure(image=ctk_img, text="")
+        except Exception:
+            self._video_lbl_reset_image()
+            self.video_lbl.configure(image=ctk_img, text="")
+        del prev_img
+
+    def _video_lbl_reset_image(self) -> None:
+        try:
+            self.video_lbl._label.configure(image="")
+        except Exception:
+            pass
+        self._video_frame_img = None
 
     def _kar_select_and_load(self, sel: str) -> None:
         if self._kar_busy:
@@ -877,7 +891,8 @@ class VocalForgeApp(ctk.CTk):
             return
         self._kar_busy = True
         self.kar_status_lbl.configure(text="Loading video & audio...", text_color="#fbbf24")
-        self.video_lbl.configure(image=None, text="Loading karaoke video...")
+        self._video_lbl_reset_image()
+        self.video_lbl.configure(text="Loading karaoke video...")
 
         def _worker():
             wav_path, vid_path, err = download_karaoke_media(match["url"], self._kar_dir(), target_sr=self.engine.sample_rate)
